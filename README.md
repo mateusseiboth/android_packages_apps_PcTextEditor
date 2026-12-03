@@ -10,9 +10,13 @@ normal (non-privileged) Kotlin + Jetpack Compose + Material 3 app, package `org.
 
 ## What it does
 
-- **One window, one tab per file.** Files opened from other apps (`VIEW`/`EDIT` of `text/*`, JSON, XML,
-  JavaScript, shell scripts) arrive as new tabs (`launchMode="singleTask"`); a file already open is selected
-  instead of opened twice. Shared text (`SEND text/plain`) opens in a new untitled tab. Tabs show `name *` while
+- **One tab per file, as many windows as you like.** Files opened from other apps (`VIEW`/`EDIT` of `text/*`,
+  JSON, XML, JavaScript, shell scripts) open in the window that already shows that file, or in a new window
+  (`documentLaunchMode="intoExisting"`); inside a window a file already open is selected instead of opened twice.
+  "New window" in the taskbar and the window menu opens another editor (the activity declares
+  `PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI`). Each window has its own tabs, undo history and drafts (the first
+  window keeps `files/drafts`, the others `files/drafts-<id>`, removed when the window closes with nothing
+  unsaved); settings and the recent files are shared. The text field takes the focus when a document shows. Shared text (`SEND text/plain`) opens in a new untitled tab. Tabs show `name *` while
   unsaved; closing one asks Save / Don't save / Cancel.
 - **Sidebar**: "Open file…" and the recent files (newest first, "Last viewed today/yesterday/on <date>",
   remove from the list). Access is kept with persistable URI permissions when the picker allows it.
@@ -77,7 +81,7 @@ In Soong the core tests are `PcTextEditorCoreTests` (`java_test_host`, `atest`-a
   HTML) are not coloured as such.
 - Changes by other apps are found by checking every five seconds while the window is in front: document
   providers don't send change notifications for arbitrary files, so there is nothing to listen to.
-- Every file opens as a tab of the single window (Googlebook also uses tabs).
+- Every file opens as a tab (Googlebook also uses tabs); moving a tab to its own window is not implemented.
 
 ## Screenshots
 

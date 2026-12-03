@@ -35,6 +35,10 @@ class DraftStore(private val dir: File) {
         dir.listFiles()?.filterNot { it.name in used }?.forEach { it.delete() }
     }
 
+    fun clear() {
+        dir.deleteRecursively()
+    }
+
     private fun textFile(id: Long) = File(dir, "$id.text")
 
     private fun savedFile(id: Long) = File(dir, "$id.saved")

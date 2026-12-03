@@ -9,11 +9,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import org.lineageos.pctexteditor.ui.EditorScreen
 import org.lineageos.pctexteditor.ui.TextEditorTheme
 
 class MainActivity : ComponentActivity() {
     private val vm: EditorViewModel by viewModels()
+
+    /** Null for the first window of the process; the others get an id that survives the system ending the process. */
+    private var windowId: String? = null
 
     /** What each incoming action does: files open in a tab, shared text becomes a new tab. */
     private val intentHandlers: Map<String, (Intent) -> Unit> = mapOf(
@@ -25,10 +30,32 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        windowId = readWindowId(savedInstanceState)
+        vm.start(WindowDrafts(windowId))
         savedInstanceState ?: handle(intent)
         setContent {
             TextEditorTheme(vm.settings.theme) { EditorScreen(vm) }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_IS_FIRST, windowId == null)
+        windowId?.let { outState.putString(STATE_WINDOW_ID, it) }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (!isChangingConfigurations) openWindows.decrementAndGet()
+        if (isFinishing && windowId != null) vm.discardDraftsWhenClean()
+    }
+
+    /** A recreated window keeps its own id; a new one is the first of the process or gets a fresh id. */
+    private fun readWindowId(saved: Bundle?): String? {
+        val isFirst = saved?.getBoolean(STATE_IS_FIRST) ?: (openWindows.get() == 0)
+        openWindows.incrementAndGet()
+        if (isFirst) return null
+        return saved?.getString(STATE_WINDOW_ID) ?: UUID.randomUUID().toString().take(8)
     }
 
     /** Unsaved work is kept as drafts whenever the window leaves the screen. */
@@ -65,5 +92,11 @@ class MainActivity : ComponentActivity() {
             WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
             WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         window.insetsController?.setSystemBarsAppearance(if (isNight) 0 else light, light)
+    }
+
+    private companion object {
+        const val STATE_IS_FIRST = "isFirstWindow"
+        const val STATE_WINDOW_ID = "windowId"
+        val openWindows = AtomicInteger()
     }
 }

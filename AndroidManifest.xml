@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One window with a tab per file: files opened from other apps arrive as new tabs (singleTask). -->
+<!-- A window with a tab per file. A file other apps open goes to the window that shows it, or to a new window;
+     "New window" (taskbar and window menu) opens another one, each with its own tabs and drafts. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.lineageos.pctexteditor">
 
@@ -12,7 +13,8 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask"
+            android:launchMode="standard"
+            android:documentLaunchMode="intoExisting"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode">
             <layout
@@ -20,6 +22,9 @@
                 android:defaultHeight="640dp"
                 android:minWidth="400dp"
                 android:minHeight="300dp" />
+            <property
+                android:name="android.window.PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

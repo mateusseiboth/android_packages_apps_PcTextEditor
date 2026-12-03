@@ -16,6 +16,7 @@ import androidx.compose.runtime.snapshotFlow
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.debounce
@@ -59,6 +60,11 @@ data class FindUi(
     val result: FindState = FindState("", emptyList(), 0),
 )
 
+/** Which folder of the app's files holds a window's drafts: the first window keeps the original one. */
+class WindowDrafts(val id: String?) {
+    val folder: String get() = id?.let { "drafts-$it" } ?: "drafts"
+}
+
 sealed interface EditorDialog {
     data class ConfirmLarge(val uri: Uri, val name: String) : EditorDialog
     data class SaveChanges(val tabId: Long, val name: String) : EditorDialog
@@ -84,7 +90,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private val documents = mutableStateMapOf<Long, TabDocument>()
     private val closeAfterSave = mutableSetOf<Long>()
     private val saving = mutableSetOf<Long>()
-    private val drafts = DraftStore(File(app.filesDir, "drafts"))
+    private var drafts = DraftStore(File(app.filesDir, "drafts"))
+    private var isStarted = false
     private var nextId = 1L
     private var lastEditAt = 0L
 
@@ -131,10 +138,23 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         ExternalChange.GONE to { tab -> message(R.string.file_gone, tab.name) },
     )
 
-    init {
+    /** Starts the window's session once. Every window keeps its drafts in a folder of its own. */
+    fun start(window: WindowDrafts) {
+        if (isStarted) return
+        isStarted = true
+        drafts = DraftStore(File(getApplication<Application>().filesDir, window.folder))
         viewModelScope.launch {
             restoreDrafts()
             keepDraftsAndAutoSave()
+        }
+    }
+
+    /** A window the user closed leaves nothing behind, unless it still holds text that was never saved. */
+    fun discardDraftsWhenClean() {
+        val (session, texts) = buildDrafts()
+        val store = drafts
+        DRAFT_WRITER.launch {
+            runCatching { if (texts.values.none { it.current != null }) store.clear() else store.save(session, texts) }
         }
     }
 
@@ -167,7 +187,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openRecent(file: RecentFile) = openUri(Uri.parse(file.uri))
 
-    fun removeRecent(uri: String) = updateRecent(RecentFiles.remove(recent, uri))
+    fun removeRecent(uri: String) = updateRecent(RecentFiles.remove(settingsStore.readRecent(), uri))
 
     fun confirmLarge(answer: Boolean) {
         val pending = dialog as? EditorDialog.ConfirmLarge ?: return
@@ -577,7 +597,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun rememberRecent(uri: Uri, name: String) {
-        updateRecent(RecentFiles.add(recent, RecentFile(uri.toString(), name, System.currentTimeMillis())))
+        updateRecent(RecentFiles.add(settingsStore.readRecent(), RecentFile(uri.toString(), name, System.currentTimeMillis())))
     }
 
     private fun updateRecent(list: List<RecentFile>) {
@@ -595,6 +615,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         const val DRAFT_DELAY_MILLIS = 1_000L
 
         /** Outlives the view model: drafts written as the window goes away must still land. */
-        val DRAFT_WRITER = CoroutineScope(Dispatchers.IO)
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val DRAFT_WRITER = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
     }
 }
