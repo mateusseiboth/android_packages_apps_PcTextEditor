@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -60,7 +62,10 @@ private val GUTTER_PADDING = 12.dp
 private const val LINE_HEIGHT = 1.5f
 private const val HIGHLIGHT_DELAY_MILLIS = 150L
 
-/** The text with an optional line number gutter. Without word wrap the text scrolls sideways. */
+/**
+ * The text with an optional line number gutter. Without word wrap the text scrolls sideways. The text field takes
+ * the focus when the document shows, unless [takesFocus] is false (a dialog or the find bar owns it).
+ */
 @Composable
 fun EditorPane(
     doc: TabDocument,
@@ -68,6 +73,7 @@ fun EditorPane(
     find: FindUi,
     language: SyntaxLanguage?,
     modifier: Modifier = Modifier,
+    takesFocus: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val highlighted = language.takeIf { settings.syntaxHighlighting }
@@ -85,6 +91,10 @@ fun EditorPane(
     )
     val highlights = MatchColors(all = colors.primary.copy(alpha = 0.16f), current = colors.tertiary.copy(alpha = 0.45f))
     val placeholder = stringResource(R.string.editor_placeholder)
+    val focus = remember(doc) { FocusRequester() }
+    LaunchedEffect(doc, takesFocus) {
+        if (takesFocus) runCatching { focus.requestFocus() }
+    }
 
     BoxWithConstraints(modifier.fillMaxSize().background(colors.surface)) {
         val viewportHeight = constraints.maxHeight
@@ -98,7 +108,8 @@ fun EditorPane(
             Box(Modifier.weight(1f).then(sideways)) {
                 BasicTextField(
                     state = doc.state,
-                    modifier = Modifier.padding(horizontal = TEXT_PADDING_H, vertical = TEXT_PADDING_V)
+                    modifier = Modifier.focusRequester(focus)
+                        .padding(horizontal = TEXT_PADDING_H, vertical = TEXT_PADDING_V)
                         .drawBehind { drawMatches(layout, find, highlights) },
                     textStyle = style,
                     cursorBrush = SolidColor(colors.primary),

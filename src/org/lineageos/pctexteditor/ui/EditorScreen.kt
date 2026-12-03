@@ -138,7 +138,13 @@ private fun EditorColumn(vm: EditorViewModel, modifier: Modifier) {
             if (tab == null || doc == null) return@Box
             key(tab.id) {
                 LaunchedEffect(doc, vm.find.visible) { snapshotFlow { doc.state.text }.collect { vm.refreshFind() } }
-                EditorPane(doc, vm.settings, vm.find, SyntaxLanguages.forFileName(tab.name))
+                EditorPane(
+                    doc,
+                    vm.settings,
+                    vm.find,
+                    SyntaxLanguages.forFileName(tab.name),
+                    takesFocus = vm.dialog == null && !vm.find.visible,
+                )
             }
             if (vm.find.visible) {
                 FindBar(vm.find, findActions(vm), Modifier.align(Alignment.TopEnd).padding(12.dp))
