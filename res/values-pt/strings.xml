@@ -72,4 +72,7 @@
     <string name="file_changed_copy">Salvar a minha como cópia</string>
     <string name="file_reloaded">%1$s foi alterado em outro app e foi recarregado.</string>
     <string name="file_gone">%1$s não está mais disponível. Use Salvar como para guardar o texto.</string>
+    <string name="plain_text">Texto simples</string>
+    <string name="empty_title">Nenhum arquivo aberto</string>
+    <string name="empty_body">Abra uma nova aba ou um arquivo.</string>
 </resources>

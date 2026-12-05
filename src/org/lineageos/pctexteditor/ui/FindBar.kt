@@ -1,5 +1,6 @@
 package org.lineageos.pctexteditor.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,8 +17,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material.icons.filled.UnfoldMore
+import androidx.compose.material.icons.outlined.FindReplace
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -64,11 +68,11 @@ fun FindBar(find: FindUi, actions: FindActions, modifier: Modifier = Modifier) {
         modifier = modifier.widthIn(max = 520.dp).onPreviewKeyEvent { event ->
             (event.key == Key.Escape).also { closes -> if (closes) actions.onClose() }
         },
-        shape = RoundedCornerShape(16.dp),
-        tonalElevation = 3.dp,
-        shadowElevation = 3.dp,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 8.dp,
     ) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(10.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FindRow(find, actions, Modifier.focusRequester(focus))
             if (find.showReplace) ReplaceRow(find, actions)
         }
@@ -89,6 +93,8 @@ private fun FindRow(find: FindUi, actions: FindActions, fieldModifier: Modifier)
             modifier = fieldModifier.width(240.dp),
             placeholder = { Text(stringResource(R.string.find_hint)) },
             singleLine = true,
+            shape = RowShape,
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { actions.onNext() }),
             suffix = { MatchCount(find) },
@@ -124,6 +130,10 @@ private fun OptionToggle(symbol: String, label: Int, checked: Boolean, onToggle:
         checked = checked,
         onCheckedChange = { onToggle() },
         modifier = Modifier.size(40.dp).semantics { contentDescription = description },
+        colors = IconButtonDefaults.iconToggleButtonColors(
+            checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
     ) {
         Text(symbol, style = MaterialTheme.typography.labelLarge)
     }
@@ -138,6 +148,8 @@ private fun ReplaceRow(find: FindUi, actions: FindActions) {
             modifier = Modifier.padding(start = 48.dp).width(240.dp),
             placeholder = { Text(stringResource(R.string.replace_hint)) },
             singleLine = true,
+            shape = RowShape,
+            leadingIcon = { Icon(Icons.Outlined.FindReplace, contentDescription = null) },
         )
         TextButton(onClick = actions.onReplace, enabled = find.result.currentMatch != null) {
             Text(stringResource(R.string.action_replace))

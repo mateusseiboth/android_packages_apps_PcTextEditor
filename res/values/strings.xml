@@ -72,4 +72,7 @@
     <string name="file_changed_copy">Save mine as a copy</string>
     <string name="file_reloaded">%1$s changed in another app and was reloaded.</string>
     <string name="file_gone">%1$s is no longer available. Use Save as to keep your text.</string>
+    <string name="plain_text">Plain text</string>
+    <string name="empty_title">No file open</string>
+    <string name="empty_body">Start a new tab or open a file.</string>
 </resources>

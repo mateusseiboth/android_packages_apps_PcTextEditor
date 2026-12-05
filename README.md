@@ -16,8 +16,8 @@ normal (non-privileged) Kotlin + Jetpack Compose + Material 3 app, package `org.
   "New window" in the taskbar and the window menu opens another editor (the activity declares
   `PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI`). Each window has its own tabs, undo history and drafts (the first
   window keeps `files/drafts`, the others `files/drafts-<id>`, removed when the window closes with nothing
-  unsaved); settings and the recent files are shared. The text field takes the focus when a document shows. Shared text (`SEND text/plain`) opens in a new untitled tab. Tabs show `name *` while
-  unsaved; closing one asks Save / Don't save / Cancel.
+  unsaved); settings and the recent files are shared. The text field takes the focus when a document shows. Shared text (`SEND text/plain`) opens in a new untitled tab. Tabs are rounded, with a
+  dot while unsaved and the close button under the pointer; closing one asks Save / Don't save / Cancel.
 - **Sidebar**: "Open file…" and the recent files (newest first, "Last viewed today/yesterday/on <date>",
   remove from the list). Access is kept with persistable URI permissions when the picker allows it.
 - **Open and save through the system file picker** (`ACTION_OPEN_DOCUMENT`, `ACTION_CREATE_DOCUMENT`). Save writes
@@ -25,9 +25,10 @@ normal (non-privileged) Kotlin + Jetpack Compose + Material 3 app, package `org.
 - **Find and replace** in a floating card: match count (`2/7`), previous/next (wrapping), match case, whole word
   (Unicode-aware), Replace, Replace all. All matches are highlighted; the current one is scrolled into view.
 - **Line numbers** in a gutter that follows word wrap (numbers sit on the first visual line of each text line;
-  only visible numbers are drawn). **Word wrap** on or off (off: the text scrolls sideways).
+  only visible numbers are drawn; the cursor's line is bold and has a faint band across the text). **Word wrap** on or off (off: the text scrolls sideways).
 - **Encodings**: detection from BOM (UTF-8, UTF-16 LE/BE), UTF-16 without BOM (zero byte pattern), valid UTF-8,
-  else Windows-1252. UTF-16 read without a BOM is written back without one. The status bar offers "Reopen with
+  else Windows-1252. UTF-16 read without a BOM is written back without one. The status bar (pills for the
+  language, line and column, encoding and line breaks) offers "Reopen with
   encoding" and "Save with encoding" (UTF-8, UTF-8 BOM, UTF-16 LE/BE with or without BOM, Windows-1252,
   ISO-8859-1). Text the chosen encoding can't hold offers saving in UTF-8.
 - **Line breaks**: LF, CRLF or CR detected (most common wins, ties go to LF), edited as LF and written back as the

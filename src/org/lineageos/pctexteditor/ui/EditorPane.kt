@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,6 +92,7 @@ fun EditorPane(
         color = colors.onSurface,
     )
     val highlights = MatchColors(all = colors.primary.copy(alpha = 0.16f), current = colors.tertiary.copy(alpha = 0.45f))
+    val currentLine = colors.primary.copy(alpha = 0.06f)
     val placeholder = stringResource(R.string.editor_placeholder)
     val focus = remember(doc) { FocusRequester() }
     LaunchedEffect(doc, takesFocus) {
@@ -101,7 +104,7 @@ fun EditorPane(
         val viewportWidth = maxWidth
         ScrollToMatch(find, layout, vertical, horizontal, viewportHeight)
         Row(Modifier.fillMaxSize().verticalScroll(vertical)) {
-            if (settings.lineNumbers) LineGutter(doc.state.text, layout, style, vertical, viewportHeight)
+            if (settings.lineNumbers) LineGutter(doc.state.text, doc.state.selection.start, layout, style, vertical, viewportHeight)
             val sideways = Modifier.horizontalScroll(horizontal).widthIn(min = viewportWidth).takeUnless {
                 settings.wordWrap
             } ?: Modifier
@@ -110,7 +113,10 @@ fun EditorPane(
                     state = doc.state,
                     modifier = Modifier.focusRequester(focus)
                         .padding(horizontal = TEXT_PADDING_H, vertical = TEXT_PADDING_V)
-                        .drawBehind { drawMatches(layout, find, highlights) },
+                        .drawBehind {
+                            drawCurrentLine(layout, doc.state.selection.start, currentLine, TEXT_PADDING_H.toPx())
+                            drawMatches(layout, find, highlights)
+                        },
                     textStyle = style,
                     cursorBrush = SolidColor(colors.primary),
                     onTextLayout = { result -> layout = result() },
@@ -147,6 +153,14 @@ private fun placeholderDecorator(doc: TabDocument, placeholder: String, style: T
 
 private data class MatchColors(val all: Color, val current: Color)
 
+/** A faint band behind the visual line that holds the cursor, reaching into the text's side padding. */
+private fun DrawScope.drawCurrentLine(layout: TextLayoutResult?, cursor: Int, color: Color, sidePadding: Float) {
+    layout ?: return
+    val line = layout.getLineForOffset(cursor.coerceIn(0, layout.layoutInput.text.length))
+    val top = layout.getLineTop(line)
+    drawRect(color, topLeft = Offset(-sidePadding, top), size = Size(size.width + sidePadding * 2, layout.getLineBottom(line) - top))
+}
+
 private fun DrawScope.drawMatches(layout: TextLayoutResult?, find: FindUi, colors: MatchColors) {
     if (layout == null || !find.visible) return
     val length = layout.layoutInput.text.length
@@ -177,10 +191,14 @@ private fun ScrollToMatch(
     }
 }
 
-/** Line numbers aligned with the first visual line of each text line; only the visible ones are drawn. */
+/**
+ * Line numbers aligned with the first visual line of each text line; only the visible ones are drawn. The cursor's
+ * line is in the full text color, the others quieter, with a hairline between the gutter and the text.
+ */
 @Composable
 private fun LineGutter(
     text: CharSequence,
+    cursor: Int,
     layout: TextLayoutResult?,
     style: TextStyle,
     scroll: ScrollState,
@@ -189,22 +207,31 @@ private fun LineGutter(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val starts = remember(text) { TextLines.lineStarts(text) }
-    val numberStyle = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val colors = MaterialTheme.colorScheme
+    val numberStyle = style.copy(color = colors.onSurfaceVariant.copy(alpha = 0.6f))
+    val styles = GutterStyles(numberStyle, style.copy(color = colors.onSurface, fontWeight = FontWeight.SemiBold))
+    val current = TextLines.positionOf(starts, text.length, cursor).line - 1
+    val edge = colors.outlineVariant.copy(alpha = 0.5f)
     val digitWidth = remember(numberStyle) { measurer.measure("0", numberStyle).size.width }
     val width = with(density) { (digitWidth * TextLines.digits(starts.size)).toDp() } + GUTTER_PADDING * 2
     val height = with(density) { (layout?.size?.height ?: 0).toDp() } + TEXT_PADDING_V * 2
-    Canvas(Modifier.width(width).height(height).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Canvas(Modifier.width(width).height(height)) {
+        drawLine(edge, Offset(size.width - 0.5f, 0f), Offset(size.width - 0.5f, size.height), strokeWidth = 1f)
         val result = layout ?: return@Canvas
         val window = scroll.value.toFloat()..(scroll.value + viewportHeight).toFloat()
-        drawLineNumbers(measurer, result, starts, numberStyle, window, TEXT_PADDING_V.toPx(), GUTTER_PADDING.toPx())
+        drawLineNumbers(measurer, result, starts, styles, current, window, TEXT_PADDING_V.toPx(), GUTTER_PADDING.toPx())
     }
 }
+
+/** The look of the line numbers: the others, and the cursor's line. */
+private data class GutterStyles(val other: TextStyle, val current: TextStyle)
 
 private fun DrawScope.drawLineNumbers(
     measurer: TextMeasurer,
     layout: TextLayoutResult,
     starts: IntArray,
-    style: TextStyle,
+    styles: GutterStyles,
+    current: Int,
     window: ClosedFloatingPointRange<Float>,
     top: Float,
     end: Float,
@@ -218,7 +245,7 @@ private fun DrawScope.drawLineNumbers(
     for (index in first.coerceAtLeast(0) until starts.size) {
         val y = lineTop(index)
         if (y > window.endInclusive) return
-        val number = measurer.measure((index + 1).toString(), style)
+        val number = measurer.measure((index + 1).toString(), styles.current.takeIf { index == current } ?: styles.other)
         drawText(number, topLeft = Offset(size.width - end - number.size.width, y))
     }
 }

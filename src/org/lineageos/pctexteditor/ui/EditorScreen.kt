@@ -7,18 +7,29 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.automirrored.outlined.WrapText
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.FindReplace
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.FormatListNumbered
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.SaveAs
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -34,6 +45,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +66,6 @@ import org.lineageos.pctexteditor.core.Shortcuts
 import org.lineageos.pctexteditor.core.SyntaxLanguages
 
 private const val CHANGE_CHECK_MILLIS = 5_000L
-private val PANEL_SHAPE = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
 
 /** "Save as" through the system file picker, with a name and MIME type per request. */
 private class CreateTextDocument : ActivityResultContract<SaveAsRequest, Uri?>() {
@@ -116,7 +127,7 @@ fun EditorScreen(vm: EditorViewModel) {
                     ),
                 )
             }
-            EditorColumn(vm, Modifier.weight(1f))
+            EditorColumn(vm, Modifier.weight(1f), isSidebarVisible = vm.sidebarVisible)
         }
     }
     EditorDialogs(vm)
@@ -137,9 +148,11 @@ private fun WatchExternalChanges(vm: EditorViewModel) {
 }
 
 @Composable
-private fun EditorColumn(vm: EditorViewModel, modifier: Modifier) {
+private fun EditorColumn(vm: EditorViewModel, modifier: Modifier, isSidebarVisible: Boolean) {
     val tab = vm.tabs.selected
     val doc = tab?.let { vm.document(it.id) }
+    val language = tab?.let { SyntaxLanguages.forFileName(it.name) }
+    val panelStart by animateDpAsState(if (isSidebarVisible) 0.dp else 8.dp, label = "panelStart")
     Column(modifier.fillMaxSize()) {
         TabStrip(
             tabs = vm.tabs.tabs,
@@ -153,7 +166,10 @@ private fun EditorColumn(vm: EditorViewModel, modifier: Modifier) {
             ),
             menu = { EditorMenu(vm) },
         )
-        Column(Modifier.weight(1f).fillMaxWidth().padding(end = 4.dp, bottom = 4.dp).clip(PANEL_SHAPE).background(MaterialTheme.colorScheme.surface)) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().padding(start = panelStart, end = 8.dp, bottom = 8.dp)
+                .clip(PanelShape).background(MaterialTheme.colorScheme.surface),
+        ) {
             Box(Modifier.weight(1f)) {
                 if (tab == null || doc == null) return@Box NoTabsState(vm)
                 key(tab.id) {
@@ -162,7 +178,7 @@ private fun EditorColumn(vm: EditorViewModel, modifier: Modifier) {
                         doc,
                         vm.settings,
                         vm.find,
-                        SyntaxLanguages.forFileName(tab.name),
+                        language,
                         takesFocus = vm.dialog == null && !vm.find.visible,
                     )
                 }
@@ -174,6 +190,7 @@ private fun EditorColumn(vm: EditorViewModel, modifier: Modifier) {
                 StatusBar(
                     tab,
                     doc,
+                    language,
                     StatusActions(
                         onReopen = { vm.reopenWithEncoding(tab.id, it) },
                         onSaveEncoding = { vm.setSaveEncoding(tab.id, it) },
@@ -185,15 +202,26 @@ private fun EditorColumn(vm: EditorViewModel, modifier: Modifier) {
     }
 }
 
-/** With no file open: an icon and the two ways to start. */
+/** With no file open: a large icon in a tinted circle, what to do, and the two ways to start. */
 @Composable
 private fun BoxScope.NoTabsState(vm: EditorViewModel) {
-    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(72.dp))
-        Spacer(Modifier.height(16.dp))
+    EmptyState(
+        Icons.Outlined.EditNote,
+        stringResource(R.string.empty_title),
+        Modifier.align(Alignment.Center),
+        body = stringResource(R.string.empty_body),
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = { vm.newTab() }) { Text(stringResource(R.string.action_new_tab)) }
-            OutlinedButton(onClick = { vm.openRequests.trySend(Unit) }) { Text(stringResource(R.string.action_open)) }
+            Button(onClick = { vm.newTab() }) {
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.action_new_tab))
+            }
+            OutlinedButton(onClick = { vm.openRequests.trySend(Unit) }) {
+                Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.action_open))
+            }
         }
     }
 }
@@ -203,28 +231,28 @@ private fun EditorMenu(vm: EditorViewModel) {
     val selected = vm.tabs.selectedId
     OverflowMenu(
         listOf(
-            MenuEntry(R.string.action_new_tab) { vm.newTab() },
-            MenuEntry(R.string.action_open) { vm.openRequests.trySend(Unit) },
-            MenuEntry(R.string.action_save) { selected?.let(vm::save) },
-            MenuEntry(R.string.action_save_as) { selected?.let(vm::requestSaveAs) },
+            MenuEntry(R.string.action_new_tab, Icons.Filled.Add) { vm.newTab() },
+            MenuEntry(R.string.action_open, Icons.Outlined.FolderOpen) { vm.openRequests.trySend(Unit) },
+            MenuEntry(R.string.action_save, Icons.Outlined.Save) { selected?.let(vm::save) },
+            MenuEntry(R.string.action_save_as, Icons.Outlined.SaveAs) { selected?.let(vm::requestSaveAs) },
             null,
-            MenuEntry(R.string.action_find) { vm.openFind(replace = false) },
-            MenuEntry(R.string.action_replace) { vm.openFind(replace = true) },
+            MenuEntry(R.string.action_find, Icons.Outlined.Search) { vm.openFind(replace = false) },
+            MenuEntry(R.string.action_replace, Icons.Outlined.FindReplace) { vm.openFind(replace = true) },
             null,
-            MenuEntry(R.string.action_line_numbers, checked = vm.settings.lineNumbers) {
+            MenuEntry(R.string.action_line_numbers, Icons.Outlined.FormatListNumbered, checked = vm.settings.lineNumbers) {
                 vm.updateSettings { it.copy(lineNumbers = !it.lineNumbers) }
             },
-            MenuEntry(R.string.action_word_wrap, checked = vm.settings.wordWrap) {
+            MenuEntry(R.string.action_word_wrap, Icons.AutoMirrored.Outlined.WrapText, checked = vm.settings.wordWrap) {
                 vm.updateSettings { it.copy(wordWrap = !it.wordWrap) }
             },
-            MenuEntry(R.string.action_syntax, checked = vm.settings.syntaxHighlighting) {
+            MenuEntry(R.string.action_syntax, Icons.Outlined.Code, checked = vm.settings.syntaxHighlighting) {
                 vm.updateSettings { it.copy(syntaxHighlighting = !it.syntaxHighlighting) }
             },
-            MenuEntry(R.string.action_auto_save, checked = vm.settings.autoSave) {
+            MenuEntry(R.string.action_auto_save, Icons.Outlined.Autorenew, checked = vm.settings.autoSave) {
                 vm.updateSettings { it.copy(autoSave = !it.autoSave) }
             },
             null,
-            MenuEntry(R.string.action_settings) { vm.showSettings() },
+            MenuEntry(R.string.action_settings, Icons.Outlined.Settings) { vm.showSettings() },
         ),
     )
 }
