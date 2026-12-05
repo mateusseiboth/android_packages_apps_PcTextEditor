@@ -1,10 +1,12 @@
 package org.lineageos.pctexteditor.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import org.lineageos.pctexteditor.ThemeMode
 
@@ -18,5 +20,8 @@ fun TextEditorTheme(mode: ThemeMode, content: @Composable () -> Unit) {
     ).getValue(mode)
     val context = LocalContext.current
     val colors = dynamicDarkColorScheme(context).takeIf { dark } ?: dynamicLightColorScheme(context)
-    MaterialTheme(colorScheme = colors, content = content)
+    // Text and icons outside a Surface take LocalContentColor, which is black by default.
+    MaterialTheme(colorScheme = colors) {
+        CompositionLocalProvider(LocalContentColor provides colors.onSurface, content = content)
+    }
 }

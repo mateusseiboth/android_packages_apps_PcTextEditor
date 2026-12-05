@@ -41,7 +41,7 @@ data class StatusActions(
 fun StatusBar(tab: TabInfo, doc: TabDocument, actions: StatusActions) {
     val position = TextLines.positionOf(doc.state.text, doc.state.selection.start)
     Row(
-        Modifier.fillMaxWidth().height(30.dp).background(MaterialTheme.colorScheme.surfaceContainer)
+        Modifier.fillMaxWidth().height(32.dp).background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

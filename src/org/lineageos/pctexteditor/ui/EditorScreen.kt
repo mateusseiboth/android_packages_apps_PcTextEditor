@@ -7,7 +7,24 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +54,7 @@ import org.lineageos.pctexteditor.core.Shortcuts
 import org.lineageos.pctexteditor.core.SyntaxLanguages
 
 private const val CHANGE_CHECK_MILLIS = 5_000L
+private val PANEL_SHAPE = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
 
 /** "Save as" through the system file picker, with a name and MIME type per request. */
 private class CreateTextDocument : ActivityResultContract<SaveAsRequest, Uri?>() {
@@ -79,6 +97,7 @@ fun EditorScreen(vm: EditorViewModel) {
     WatchExternalChanges(vm)
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.onPreviewKeyEvent { event ->
             val command = event.toChord()?.let(Shortcuts::commandFor) ?: return@onPreviewKeyEvent false
             vm.run(command)
@@ -134,32 +153,47 @@ private fun EditorColumn(vm: EditorViewModel, modifier: Modifier) {
             ),
             menu = { EditorMenu(vm) },
         )
-        Box(Modifier.weight(1f)) {
-            if (tab == null || doc == null) return@Box
-            key(tab.id) {
-                LaunchedEffect(doc, vm.find.visible) { snapshotFlow { doc.state.text }.collect { vm.refreshFind() } }
-                EditorPane(
+        Column(Modifier.weight(1f).fillMaxWidth().padding(end = 4.dp, bottom = 4.dp).clip(PANEL_SHAPE).background(MaterialTheme.colorScheme.surface)) {
+            Box(Modifier.weight(1f)) {
+                if (tab == null || doc == null) return@Box NoTabsState(vm)
+                key(tab.id) {
+                    LaunchedEffect(doc, vm.find.visible) { snapshotFlow { doc.state.text }.collect { vm.refreshFind() } }
+                    EditorPane(
+                        doc,
+                        vm.settings,
+                        vm.find,
+                        SyntaxLanguages.forFileName(tab.name),
+                        takesFocus = vm.dialog == null && !vm.find.visible,
+                    )
+                }
+                if (vm.find.visible) {
+                    FindBar(vm.find, findActions(vm), Modifier.align(Alignment.TopEnd).padding(12.dp))
+                }
+            }
+            if (tab != null && doc != null) {
+                StatusBar(
+                    tab,
                     doc,
-                    vm.settings,
-                    vm.find,
-                    SyntaxLanguages.forFileName(tab.name),
-                    takesFocus = vm.dialog == null && !vm.find.visible,
+                    StatusActions(
+                        onReopen = { vm.reopenWithEncoding(tab.id, it) },
+                        onSaveEncoding = { vm.setSaveEncoding(tab.id, it) },
+                        onLineEnding = { vm.setLineEnding(tab.id, it) },
+                    ),
                 )
             }
-            if (vm.find.visible) {
-                FindBar(vm.find, findActions(vm), Modifier.align(Alignment.TopEnd).padding(12.dp))
-            }
         }
-        if (tab != null && doc != null) {
-            StatusBar(
-                tab,
-                doc,
-                StatusActions(
-                    onReopen = { vm.reopenWithEncoding(tab.id, it) },
-                    onSaveEncoding = { vm.setSaveEncoding(tab.id, it) },
-                    onLineEnding = { vm.setLineEnding(tab.id, it) },
-                ),
-            )
+    }
+}
+
+/** With no file open: an icon and the two ways to start. */
+@Composable
+private fun BoxScope.NoTabsState(vm: EditorViewModel) {
+    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(72.dp))
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = { vm.newTab() }) { Text(stringResource(R.string.action_new_tab)) }
+            OutlinedButton(onClick = { vm.openRequests.trySend(Unit) }) { Text(stringResource(R.string.action_open)) }
         }
     }
 }
